@@ -4,6 +4,14 @@ DisclosureLab is a local privacy testing workspace for **synthetic aggregate cou
 
 There is no upload, record import, external data service or telemetry. Do not enter personal information or use DisclosureLab to approve a real release.
 
+## Demo
+
+Watch how a column total reveals a hidden count, then compare four publication strategies across 25 synthetic tables.
+
+https://github.com/user-attachments/assets/9e05461c-a25c-488f-b3cf-741c0dca89cb
+
+[Watch on GitHub Issues](https://github.com/pranavsomawar17/DisclosureLab/issues/1) · 1 min 20 sec · 1080p · Captioned
+
 ## Start the app
 
 Use Python 3.10+ with the standard library (including SQLite) and a modern browser. No package installation or application keys are required. Cloning the private repository requires GitHub access.
