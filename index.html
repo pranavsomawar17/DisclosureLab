@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DisclosureLab — Publication simulator</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f8;color:#172942;font:14px/1.5 system-ui,sans-serif}
+header{background:#142840;color:white}nav,main{max-width:1190px;margin:auto;padding:0 28px}
+nav,.line,form,.legend{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+nav{height:68px}strong{display:flex;align-items:center;gap:10px;font-size:21px;letter-spacing:-.7px}
+nav span{color:#8be2d3;font-size:13px}main{padding-block:32px}
+h1,h2,p{margin:0}h1{font-size:32px;letter-spacing:-1.2px}h2{font-size:18px;letter-spacing:-.4px}
+p,summary,.legend,th{color:#55657a}section,form,details{background:white;border:1px solid #dde3ea;border-radius:15px;padding:23px;box-shadow:0 2px 4px #13293e05}
+form{margin:24px 0 18px;align-items:end;gap:18px}label{flex:1;font-weight:600;font-size:13px}
+input,select,button{color:inherit;font:inherit;background:white;border:1px solid #ccd5df;border-radius:8px;padding:10px;cursor:pointer}
+input,select{display:block;margin-top:7px;width:100%;min-width:110px;height:42px;font-size:14px;font-weight:400}
+button:hover{background:#eef6f6}form button{height:42px;padding-inline:18px}
+article{display:grid;grid-template-columns:1.55fr 1fr;gap:18px}section{min-width:0}
+.scroll{overflow:auto;margin:18px 0}table{width:100%;border-spacing:4px;font-size:13px;font-variant-numeric:tabular-nums}
+td,th{text-align:center;height:39px;border-radius:5px;min-width:40px}th{font-weight:500}th:first-child{text-align:left;min-width:64px}
+td{background:#f0f4f8;font-weight:600}.primary{background:#d3eee9;color:#00685c}.extra{background:#e5defa;color:#6449a2}
+.risk,.inferred{background:#ffe0d7;color:#ac3517}.legend{justify-content:start;font-size:12px;gap:14px}
+i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:middle}
+aside{background:#f1f5fa;padding:14px;border-radius:9px;margin-top:20px;font-size:13px}
+#choices button{width:100%;margin-top:12px;padding:14px;text-align:left}
+button[aria-pressed=true]{background:#f3fbfa;border-color:#06867c;box-shadow:0 0 0 1px #06867c}
+small{font-size:12px;color:#516076}progress{width:100%;height:8px;display:block;border:0;background:#e6ebf1;border-radius:5px;overflow:hidden;margin:4px 0}
+progress::-webkit-progress-bar{background:#e6ebf1}progress::-webkit-progress-value{background:var(--color)}progress::-moz-progress-bar{background:var(--color)}
+details{margin-top:18px}summary{cursor:pointer;font-weight:600}details p{margin-top:12px;max-width:90ch}
+@media(max-width:920px){article{grid-template-columns:1fr}main,nav{padding-inline:14px}section,form{padding:15px}label{flex-basis:42%}h1{font-size:26px}}
+</style>
+<header><nav><strong><svg width="28" height="32" viewBox="0 0 28 32" fill="none" stroke="#79e3cd" stroke-width="2.3"><path d="M14 2L26 7V15Q26 24 14 30Q2 24 2 15V7Z"/><path d="M9 19v-6m5 6V9m5 10v-4"/></svg>DisclosureLab</strong><span>● &nbsp; Synthetic data only</span></nav></header>
+<main><h1>Publication simulator</h1><p>Explore how suppression changes disclosure risk and the amount of detail you can publish.</p>
+<form id="controls">
+<label>Count distribution<select name="scenario"><option>Balanced</option><option>Sparse</option><option>Dense</option></select></label>
+<label>Published totals<select name="mode"><option value="Both">Rows &amp; columns</option><option>Rows</option><option>Columns</option><option>None</option></select></label>
+<label>Threshold (k)<input type="number" required min="2" max="10" name="threshold" value="5"></label>
+<label>Random seed<input type="number" required min="0" max="999999" name="seed" value="42"></label>
+<button type="reset">↺ &nbsp; Reset</button></form>
+<p id="error" role="alert"></p>
+<article><section><div class="line"><h2 id="title">Published counts</h2><button id="toggle">Show original</button></div>
+<div class="scroll"><table aria-label="Synthetic counts by region and sector" id="grid"></table></div>
+<div class="legend"><span><i class="risk"></i>Exposed</span><span><i class="primary"></i>Primary suppression</span><span><i class="extra"></i>Extra suppression</span></div>
+<aside id="note" aria-live="polite"></aside></section>
+<section><h2>Privacy vs. utility</h2><p>Select a strategy to inspect the table.</p><div id="choices"></div></section></article>
+<details><summary>Model assumptions and limitations</summary>
+<p>Each region × sector count is an independent uniform integer from zero through 7 (Sparse), 16 (Balanced) or 50 (Dense). The seed repeats the draw. Counts from 1 to k − 1 are flagged. Zeros are excluded.</p>
+<p>Primary hides flagged cells. Complementary also hides the smallest available count in any published line with one hidden cell, repeating until no such line remains. Dashes represent withheld counts. Colors and original values are teaching aids.</p>
+<p>Exposure counts flagged cells visible directly or recoverable by repeatedly subtracting known counts from exact totals. Utility measures visible interior cells out of 36. Withholding totals has no utility penalty here.</p>
+<p>Zero measured exposure gives no privacy guarantee. Bounds, suppression patterns, linked releases, contributor dominance and outside knowledge can reveal more. This simulation cannot certify a release.</p></details></main>
+<script>
+const el=id=>document.getElementById(id), form=el('controls')
+let data, selected=1, original=false, revision=0
+function render(){
+ const {table,results,mode}=data, r=results[selected]
+ const rows=['Rows','Both'].includes(mode), cols=['Columns','Both'].includes(mode)
+ const sum=a=>a.reduce((x,y)=>x+y,0), total=n=>'<th>'+n+'</th>'
+ el('title').textContent=original?'Original counts':'Published counts'
+ el('toggle').textContent=original?'Show published':'Show original'
+ el('grid').innerHTML='<tr>'+total('Region')+Array.from('ABCDEF',total).join('')+(rows?total('Total'):'')+'</tr>'+
+ table.map((row,i)=>'<tr>'+total('Zone '+(i+1))+row.map((n,j)=>{
+   const s=r.states[i][j]
+   return '<td class="'+s+'" title="'+s+'">'+(original||s.startsWith('visible')?n:'—')+'</td>'
+ }).join('')+(rows?total(sum(row)):'')+'</tr>').join('')+
+ (cols?'<tr>'+total('Total')+table[0].map((_,j)=>total(sum(table.map(row=>row[j])))).join('')+'</tr>':'')
+ el('note').textContent=r.name+' hides '+r.hidden+' of 36 counts. '+(!r.total?'No counts fall below the threshold except possible zeros.':!selected?'All flagged counts are visible.':r.inferred?r.inferred+' flagged cells can still be calculated from totals. Look for a row or column with just one dash.':'The totals check finds no exposed flagged cells. Other risks may remain.')
+ function bar(label,value,max,color,display){
+   return '<div class="line" style="margin-top:8px"><small>'+label+'</small><b>'+display+'</b></div><progress aria-label="'+label+'" style="--color:'+color+'" max="'+(max||1)+'" value="'+value+'"></progress>'
+ }
+ el('choices').innerHTML=results.map((a,i)=>'<button aria-pressed="'+(i===selected)+'"><b>'+a.name+'</b>'+
+ bar('Exposed flagged cells',a.risk,a.total,'#e57652',a.total?a.risk+' / '+a.total:'None flagged')+
+ bar('Detail retained',a.utility,100,'#09887e',a.utility+'%')+'</button>').join('')
+ Array.from(el('choices').children).forEach((button,i)=>button.onclick=()=>{selected=i;original=false;render();el('choices').children[i].focus()})
+}
+async function update(){
+ const id=++revision
+ if(!form.checkValidity()){el('error').textContent='Check the threshold (2–10) and seed (0–999999). Results show the last valid settings.';return}
+ const params=new URLSearchParams(new FormData(form))
+ try{
+   const response=await fetch('/simulate?'+params)
+   if(!response.ok)throw Error()
+   const next=await response.json()
+   if(id!==revision)return
+   data={...next,mode:params.get('mode')}
+   el('error').textContent=''
+   render()
+ }catch{if(id===revision)el('error').textContent='Simulation unavailable. Check the local server.'}
+}
+form.oninput=update
+form.onsubmit=e=>e.preventDefault()
+form.onreset=()=>{selected=1;original=false;setTimeout(update)}
+el('toggle').onclick=()=>{if(data){original=!original;render()}}
+update()
+</script></html>
