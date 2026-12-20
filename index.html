@@ -1,92 +1,161 @@
 <!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DisclosureLab — Publication simulator</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#f4f6f8;color:#172942;font:14px/1.5 system-ui,sans-serif}
-header{background:#142840;color:white}nav,main{max-width:1190px;margin:auto;padding:0 28px}
-nav,.line,form,.legend{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-nav{height:68px}strong{display:flex;align-items:center;gap:10px;font-size:21px;letter-spacing:-.7px}
-nav span{color:#8be2d3;font-size:13px}main{padding-block:32px}
-h1,h2,p{margin:0}h1{font-size:32px;letter-spacing:-1.2px}h2{font-size:18px;letter-spacing:-.4px}
-p,summary,.legend,th{color:#55657a}section,form,details{background:white;border:1px solid #dde3ea;border-radius:15px;padding:23px;box-shadow:0 2px 4px #13293e05}
-form{margin:24px 0 18px;align-items:end;gap:18px}label{flex:1;font-weight:600;font-size:13px}
-input,select,button{color:inherit;font:inherit;background:white;border:1px solid #ccd5df;border-radius:8px;padding:10px;cursor:pointer}
-input,select{display:block;margin-top:7px;width:100%;min-width:110px;height:42px;font-size:14px;font-weight:400}
-button:hover{background:#eef6f6}form button{height:42px;padding-inline:18px}
-article{display:grid;grid-template-columns:1.55fr 1fr;gap:18px}section{min-width:0}
-.scroll{overflow:auto;margin:18px 0}table{width:100%;border-spacing:4px;font-size:13px;font-variant-numeric:tabular-nums}
-td,th{text-align:center;height:39px;border-radius:5px;min-width:40px}th{font-weight:500}th:first-child{text-align:left;min-width:64px}
-td{background:#f0f4f8;font-weight:600}.primary{background:#d3eee9;color:#00685c}.extra{background:#e5defa;color:#6449a2}
-.risk,.inferred{background:#ffe0d7;color:#ac3517}.legend{justify-content:start;font-size:12px;gap:14px}
-i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:middle}
-aside{background:#f1f5fa;padding:14px;border-radius:9px;margin-top:20px;font-size:13px}
-#choices button{width:100%;margin-top:12px;padding:14px;text-align:left}
-button[aria-pressed=true]{background:#f3fbfa;border-color:#06867c;box-shadow:0 0 0 1px #06867c}
-small{font-size:12px;color:#516076}progress{width:100%;height:8px;display:block;border:0;background:#e6ebf1;border-radius:5px;overflow:hidden;margin:4px 0}
-progress::-webkit-progress-bar{background:#e6ebf1}progress::-webkit-progress-value{background:var(--color)}progress::-moz-progress-bar{background:var(--color)}
-details{margin-top:18px}summary{cursor:pointer;font-weight:600}details p{margin-top:12px;max-width:90ch}
-@media(max-width:920px){article{grid-template-columns:1fr}main,nav{padding-inline:14px}section,form{padding:15px}label{flex-basis:42%}h1{font-size:26px}}
-</style>
-<header><nav><strong><svg width="28" height="32" viewBox="0 0 28 32" fill="none" stroke="#79e3cd" stroke-width="2.3"><path d="M14 2L26 7V15Q26 24 14 30Q2 24 2 15V7Z"/><path d="M9 19v-6m5 6V9m5 10v-4"/></svg>DisclosureLab</strong><span>● &nbsp; Synthetic data only</span></nav></header>
-<main><h1>Publication simulator</h1><p>Explore how suppression changes disclosure risk and the amount of detail you can publish.</p>
-<form id="controls">
-<label>Count distribution<select name="scenario"><option>Balanced</option><option>Sparse</option><option>Dense</option></select></label>
-<label>Published totals<select name="mode"><option value="Both">Rows &amp; columns</option><option>Rows</option><option>Columns</option><option>None</option></select></label>
-<label>Threshold (k)<input type="number" required min="2" max="10" name="threshold" value="5"></label>
-<label>Random seed<input type="number" required min="0" max="999999" name="seed" value="42"></label>
-<button type="reset">↺ &nbsp; Reset</button></form>
-<p id="error" role="alert"></p>
-<article><section><div class="line"><h2 id="title">Published counts</h2><button id="toggle">Show original</button></div>
-<div class="scroll"><table aria-label="Synthetic counts by region and sector" id="grid"></table></div>
-<div class="legend"><span><i class="risk"></i>Exposed</span><span><i class="primary"></i>Primary suppression</span><span><i class="extra"></i>Extra suppression</span></div>
-<aside id="note" aria-live="polite"></aside></section>
-<section><h2>Privacy vs. utility</h2><p>Select a strategy to inspect the table.</p><div id="choices"></div></section></article>
-<details><summary>Model assumptions and limitations</summary>
-<p>Each region × sector count is an independent uniform integer from zero through 7 (Sparse), 16 (Balanced) or 50 (Dense). The seed repeats the draw. Counts from 1 to k − 1 are flagged. Zeros are excluded.</p>
-<p>Primary hides flagged cells. Complementary also hides the smallest available count in any published line with one hidden cell, repeating until no such line remains. Dashes represent withheld counts. Colors and original values are teaching aids.</p>
-<p>Exposure counts flagged cells visible directly or recoverable by repeatedly subtracting known counts from exact totals. Utility measures visible interior cells out of 36. Withholding totals has no utility penalty here.</p>
-<p>Zero measured exposure gives no privacy guarantee. Bounds, suppression patterns, linked releases, contributor dominance and outside knowledge can reveal more. This simulation cannot certify a release.</p></details></main>
-<script>
-const el=id=>document.getElementById(id), form=el('controls')
-let data, selected=1, original=false, revision=0
-function render(){
- const {table,results,mode}=data, r=results[selected]
- const rows=['Rows','Both'].includes(mode), cols=['Columns','Both'].includes(mode)
- const sum=a=>a.reduce((x,y)=>x+y,0), total=n=>'<th>'+n+'</th>'
- el('title').textContent=original?'Original counts':'Published counts'
- el('toggle').textContent=original?'Show published':'Show original'
- el('grid').innerHTML='<tr>'+total('Region')+Array.from('ABCDEF',total).join('')+(rows?total('Total'):'')+'</tr>'+
- table.map((row,i)=>'<tr>'+total('Zone '+(i+1))+row.map((n,j)=>{
-   const s=r.states[i][j]
-   return '<td class="'+s+'" title="'+s+'">'+(original||s.startsWith('visible')?n:'—')+'</td>'
- }).join('')+(rows?total(sum(row)):'')+'</tr>').join('')+
- (cols?'<tr>'+total('Total')+table[0].map((_,j)=>total(sum(table.map(row=>row[j])))).join('')+'</tr>':'')
- el('note').textContent=r.name+' hides '+r.hidden+' of 36 counts. '+(!r.total?'No counts fall below the threshold except possible zeros.':!selected?'All flagged counts are visible.':r.inferred?r.inferred+' flagged cells can still be calculated from totals. Look for a row or column with just one dash.':'The totals check finds no exposed flagged cells. Other risks may remain.')
- function bar(label,value,max,color,display){
-   return '<div class="line" style="margin-top:8px"><small>'+label+'</small><b>'+display+'</b></div><progress aria-label="'+label+'" style="--color:'+color+'" max="'+(max||1)+'" value="'+value+'"></progress>'
- }
- el('choices').innerHTML=results.map((a,i)=>'<button aria-pressed="'+(i===selected)+'"><b>'+a.name+'</b>'+
- bar('Exposed flagged cells',a.risk,a.total,'#e57652',a.total?a.risk+' / '+a.total:'None flagged')+
- bar('Detail retained',a.utility,100,'#09887e',a.utility+'%')+'</button>').join('')
- Array.from(el('choices').children).forEach((button,i)=>button.onclick=()=>{selected=i;original=false;render();el('choices').children[i].focus()})
-}
-async function update(){
- const id=++revision
- if(!form.checkValidity()){el('error').textContent='Check the threshold (2–10) and seed (0–999999). Results show the last valid settings.';return}
- const params=new URLSearchParams(new FormData(form))
- try{
-   const response=await fetch('/simulate?'+params)
-   if(!response.ok)throw Error()
-   const next=await response.json()
-   if(id!==revision)return
-   data={...next,mode:params.get('mode')}
-   el('error').textContent=''
-   render()
- }catch{if(id===revision)el('error').textContent='Simulation unavailable. Check the local server.'}
-}
-form.oninput=update
-form.onsubmit=e=>e.preventDefault()
-form.onreset=()=>{selected=1;original=false;setTimeout(update)}
-el('toggle').onclick=()=>{if(data){original=!original;render()}}
-update()
-</script></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>DisclosureLab — Publication lab</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+<header>
+  <nav aria-label="Workspace">
+    <a class="brand" href="#lab"><svg width="28" height="32" viewBox="0 0 28 32" fill="none" stroke="#79e3cd" stroke-width="2.3" aria-hidden="true">
+      <path d="M14 2L26 7V15Q26 24 14 30Q2 24 2 15V7Z"/><path d="M9 19v-6m5 6V9m5 10v-4"/>
+    </svg>DisclosureLab</a>
+    <div class="tabs">
+      <a href="#lab">Publication lab</a><a href="#batch">Batch tests</a><a href="#saved">Saved runs <span id="count"></span></a>
+    </div>
+    <span class="badge">● &nbsp; Synthetic data only</span>
+  </nav>
+</header>
+<main>
+  <div class="line heading">
+    <div><h1 id="heading">Publication lab</h1><p id="description"></p></div>
+    <div class="actions" id="actions">
+      <button id="copy" hidden>Edit a copy</button>
+      <details id="export">
+        <summary>Export <span aria-hidden="true">↓</span></summary>
+        <div class="menu">
+          <a id="published" download>Published table <small>CSV · current strategy</small></a>
+          <a id="metrics" download>Strategy metrics <small>CSV · all strategies</small></a>
+          <a id="json" download>Full analysis <small>JSON · includes synthetic inputs</small></a>
+          <button id="print">Print report / Save PDF</button>
+        </div>
+      </details>
+      <button class="accent" id="save">Save run</button>
+    </div>
+  </div>
+  <p id="error" role="alert"></p>
+  <div id="workspace">
+    <form id="controls" class="panel">
+      <label>Distribution<select name="scenario"><option>Balanced</option><option>Sparse</option><option>Dense</option></select></label>
+      <label>Published totals<select name="mode"><option value="Both">Rows &amp; columns</option><option>Rows</option><option>Columns</option><option>None</option></select></label>
+      <label>Threshold (k)<input type="number" required min="2" max="10" name="threshold" value="5"></label>
+      <label>Regions<input type="number" required min="2" max="12" name="rows" value="6"></label>
+      <label>Sectors<input type="number" required min="2" max="12" name="cols" value="6"></label>
+      <label><span id="seedLabel">Random seed</span><input type="number" required min="0" max="999999" name="seed" value="42"></label>
+      <label id="trialField" hidden>Trials<input type="number" required min="2" max="100" name="trials" value="25"></label>
+      <button id="reset" type="button">↺ Reset</button>
+      <button class="accent" id="run" hidden>Run tests</button>
+      <details id="limits">
+        <summary>Test criteria <span id="criteria"></span></summary>
+        <div class="line">
+          <label>Max. exposed cells<input type="number" name="max_exposed" required min="0" max="144" value="0"></label>
+          <label>Min. detail retained (%)<input type="number" name="min_detail" required min="0" max="100" value="60"></label>
+          <label>Min. requested totals retained (%)<input type="number" name="min_totals" required min="0" max="100" value="100"></label>
+        </div>
+      </details>
+    </form>
+    <p id="progress" role="status"></p>
+    <div id="report" hidden>
+      <p id="settings"></p>
+      <div id="single">
+        <article>
+          <section class="panel">
+            <div class="line">
+              <div><h2 id="title">Published counts</h2><p id="strategy"></p></div>
+              <button id="toggle">Show original</button>
+            </div>
+            <div class="scroll"><table aria-label="Synthetic counts by region and sector" id="grid"></table></div>
+            <div class="legend">
+              <span><i class="risk"></i>Exposed</span><span><i class="primary"></i>Primary suppression</span>
+              <span><i class="extra"></i>Extra suppression</span><span><i class="withheld"></i>Withheld total</span>
+            </div>
+            <aside id="note" aria-live="polite"></aside>
+            <div class="stats" id="stats"></div>
+          </section>
+          <section class="panel">
+            <h2>Privacy vs. utility</h2><p>Select a strategy to inspect the table.</p>
+            <div id="choices"></div>
+          </section>
+        </article>
+        <section class="panel block">
+          <div class="line"><h2>Flagged cells</h2>
+            <label class="inline">Show <select id="filter"><option value="all">All flagged cells</option><option value="fixed">Exposed only</option><option value="tight">Narrow ranges</option></select></label>
+          </div>
+          <p>Each range shows all counts consistent with the visible cells and published totals. Narrow ranges have just two or three possibilities.</p>
+          <div id="findings" class="scroll"></div>
+        </section>
+        <div class="line examples">
+          <p>Try a worked example</p>
+          <button id="example1">Single missing count · Seed 42</button>
+          <button id="example2">Combined totals · Seed 52</button>
+          <a href="#batch" id="sweep">Test more seeds →</a>
+        </div>
+      </div>
+      <div id="multi" hidden>
+        <section class="panel">
+          <h2>Strategy comparison</h2><p id="batchNote"></p>
+          <div id="summary" class="scroll"></div>
+          <aside id="interpret"></aside>
+        </section>
+        <section class="panel block">
+          <div class="line"><h2>Individual trials</h2>
+            <label class="inline">Filter <select id="trialFilter"><option value="all">All seeds</option><option value="1">Primary exposure</option><option value="2">Complementary exposure</option><option value="none">No flagged cells</option></select></label>
+          </div>
+          <p>Values count exposed flagged cells. Open a seed to inspect the corresponding release.</p>
+          <div id="trials" class="scroll"></div>
+        </section>
+      </div>
+      <section class="panel block" id="testResults">
+        <h2>Test results</h2>
+        <p id="testDescription"></p>
+        <div id="checks" class="scroll"></div>
+        <small>Criteria apply to every table. A run without flagged cells is inconclusive. Meeting these limits does not certify privacy.</small>
+      </section>
+      <details class="panel block" id="method">
+        <summary>Model assumptions and limitations</summary>
+        <p>Each region × sector count is an independent uniform integer from zero through 7 (Sparse), 16 (Balanced) or 50 (Dense). A seed repeats the draw. Positive counts below k are flagged. Zeros are excluded.</p>
+        <p>Primary hides flagged cells. Complementary also hides the smallest available count in any published line with one hidden cell, repeating until no such line remains. Selective totals hides the primary cells and drops the requested totals touching any flagged cell uniquely determined under Primary.</p>
+        <p>Exposure counts flagged cells visible directly or fixed by the released totals together. The audit assumes nonnegative integer counts. It ignores the seed, distribution bounds, threshold and reasons for suppression. An unbounded range means neither total limits the count.</p>
+        <p>Detail measures the share of interior cells shown. Count mass measures the share of the sum in visible cells, excluding totals. Totals are scored separately. Exposure rates pool flagged cells over seeds. A dash in a metric means the denominator is zero.</p>
+        <p>Zero measured exposure gives no privacy guarantee. Release patterns, linked tables, contributor dominance and outside knowledge can reveal more. This educational tool cannot certify a release.</p>
+      </details>
+    </div>
+  </div>
+  <div id="library" hidden>
+    <section class="panel" id="comparison" hidden>
+      <div class="line"><h2>Compare saved runs</h2><button id="clear">Clear selection</button></div>
+      <p>Exposure rates use the flagged cells in each run. Changing k changes which cells are counted.</p>
+      <div id="compared" class="scroll"></div>
+    </section>
+    <section class="panel">
+      <div class="line">
+        <h2>Run history</h2>
+        <input id="search" type="search" placeholder="Find a run" aria-label="Search saved runs">
+      </div>
+      <p>Select up to four runs to compare. Opening a run shows the saved snapshot.</p>
+      <div id="history" class="scroll"></div>
+    </section>
+  </div>
+  <footer>DisclosureLab &nbsp;·&nbsp; Local workspace &nbsp;·&nbsp; Synthetic data only</footer>
+</main>
+<dialog id="saveDialog">
+  <form id="saveForm">
+    <h2>Save run</h2>
+    <p>Keep a snapshot of all strategies in this local workspace.</p>
+    <label>Run title<input id="runName" maxlength="60" required autocomplete="off"></label>
+    <small>Use a descriptive title without personal information.</small>
+    <p id="saveError" role="alert"></p>
+    <div class="actions"><button type="button" id="cancelSave">Cancel</button><button class="accent" id="confirmSave">Save run</button></div>
+  </form>
+</dialog>
+<dialog id="deleteDialog">
+  <h2>Delete saved run?</h2><p id="deleteName"></p>
+  <p>This removes the local snapshot permanently.</p>
+  <div class="actions"><button id="cancelDelete">Cancel</button><button class="danger" id="confirmDelete">Delete run</button></div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+</body>
+</html>

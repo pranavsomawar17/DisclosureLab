@@ -1,0 +1,168 @@
+* {box-sizing:border-box}
+[hidden] {display:none!important}
+body {margin:0; background:#f4f6f8; color:#172942; font:14px/1.5 system-ui,sans-serif}
+header {background:#142840; color:white}
+nav,main {max-width:1230px; margin:auto; padding:0 28px}
+nav,.line,#controls,.legend,.actions,.tabs,.inline,.brand {display:flex; align-items:center; gap:12px; flex-wrap:wrap}
+nav,.line {justify-content:space-between}
+nav {min-height:68px; gap:36px}
+a {color:#006f66; font-weight:600; text-decoration:none}
+a:hover {text-decoration:underline}
+nav a {color:inherit}
+nav a:hover {text-decoration:none; color:white}
+.brand {font-size:21px; letter-spacing:-.7px; gap:10px; font-weight:700}
+.tabs {gap:24px; color:#c7d2df}
+.tabs a {padding:23px 0 20px; border-bottom:3px solid transparent; font-size:14px}
+.tabs [aria-current] {border-bottom-color:#79e3cd; color:white}
+.badge {margin-left:auto; color:#8be2d3; font-size:13px}
+#count {color:#93eadb}
+main {padding-block:28px}
+h1,h2,p {margin:0; overflow-wrap:anywhere}
+h1 {font-size:30px; letter-spacing:-1px; line-height:1.3; margin-bottom:5px}
+h2 {font-size:18px; letter-spacing:-.4px}
+.heading {margin-bottom:22px}
+.heading>div {min-width:0}
+p,summary,.legend,th,footer {color:#55657a}
+.panel,dialog {background:white; border:1px solid #dde3ea; border-radius:15px; padding:22px; box-shadow:0 2px 4px #13293e05; min-width:0}
+.block {margin-top:18px}
+#controls {margin-bottom:18px; align-items:end; gap:14px}
+label {flex:1; font-weight:600; font-size:13px}
+#controls label:has(select) {flex:1.6; min-width:144px}
+#controls label {min-width:84px}
+input,select,button,#export summary {color:inherit; font:inherit; background:white; border:1px solid #ccd5df; border-radius:8px; padding:10px 12px; cursor:pointer}
+input,select {display:block; margin-top:7px; width:100%; height:41px; font-size:14px; font-weight:400}
+input {cursor:text}
+input:invalid {border-color:#bd4927}
+.inline {flex:none; gap:9px}
+.inline select,#search {width:auto; margin:0}
+button,#export summary {font-size:13px; font-weight:600}
+button:hover,#export summary:hover {background:#eef6f6}
+button:disabled {opacity:.6; cursor:default}
+button.accent {background:#087a70; color:white; border-color:#087a70; padding-inline:18px}
+button.accent:hover {background:#05665c}
+button.danger {background:#ae321d; border-color:#ae321d; color:white}
+:focus-visible {outline:3px solid #2c81c7; outline-offset:2px}
+.actions {gap:9px}
+#export {position:relative}
+#export summary {list-style:none}
+#export summary span {padding-left:6px; font-size:14px}
+.menu {position:absolute; top:calc(100% + 6px); right:0; width:250px; z-index:3; background:white; border:1px solid #dde3ea; border-radius:10px; box-shadow:0 8px 25px #13293e22; padding:5px}
+.menu a,.menu button {display:block; color:inherit; width:100%; border:0; border-radius:6px; text-align:left; padding:10px; font-size:14px}
+.menu a:hover {text-decoration:none; background:#eef6f6}
+.menu small {display:block; font-weight:400}
+article {display:grid; grid-template-columns:minmax(0,1.55fr) minmax(350px,1fr); gap:18px}
+.scroll {overflow:auto; margin-top:14px}
+table {width:100%; border-spacing:4px; font-size:13px; font-variant-numeric:tabular-nums}
+td,th {text-align:center; height:39px; border-radius:5px; min-width:38px}
+th {font-weight:500}
+th:first-child {text-align:left; min-width:62px}
+td {background:#f0f4f8; font-weight:600}
+.primary {background:#d3eee9; color:#00685c}
+.extra {background:#e5defa; color:#6449a2}
+.risk,.inferred {background:#ffe0d7; color:#a63518}
+.withheld {background:#dae0e9; color:#374a60}
+.legend {margin-top:14px; font-size:12px; gap:12px}
+i {display:inline-block; width:11px; height:11px; border-radius:3px; margin-right:5px; vertical-align:middle}
+aside {background:#f1f5fa; padding:14px; border-radius:9px; margin-top:18px; font-size:13px}
+.stats {display:grid; grid-template-columns:repeat(3,1fr); margin-top:18px; gap:10px}
+.stats div {border-left:2px solid #d7e3ed; padding-left:12px}
+.stats b {font-size:19px; display:block}
+#choices button {width:100%; margin-top:10px; padding:12px 14px; text-align:left; font-weight:400}
+#choices .line {margin-top:5px; gap:5px}
+#choices .line:first-child {font-size:14px; margin-top:0}
+button[aria-pressed=true] {background:#f3fbfa; border-color:#06867c; box-shadow:0 0 0 1px #06867c}
+small {font-size:12px; color:#516076}
+progress {width:100%; height:7px; display:block; border:0; background:#e6ebf1; border-radius:5px; overflow:hidden; margin-top:4px; --color:#09887e}
+progress.orange {--color:#e57652}
+progress::-webkit-progress-bar {background:#e6ebf1}
+progress::-webkit-progress-value {background:var(--color)}
+progress::-moz-progress-bar {background:var(--color)}
+summary {cursor:pointer; font-weight:600}
+#method p {margin-top:12px; max-width:95ch}
+.examples {justify-content:flex-start; margin-top:18px}
+.examples a {margin-left:auto}
+#settings,#progress:not(:empty),[role=alert]:not(:empty) {margin-bottom:18px; padding:12px 16px; border-radius:9px; background:#e7edf4}
+[role=alert]:not(:empty) {background:#ffe5da; color:#932915}
+#report:not(.snapshot) #settings {display:none}
+.list {border-collapse:collapse; white-space:nowrap}
+.list th,.list td {text-align:left; background:transparent; padding:10px; font-weight:400; border-bottom:1px solid #e7ebf0; border-radius:0}
+.list th {background:#f4f7fa; color:#435469; font-weight:600}
+.list tbody tr:hover {background:#f7fafa}
+.list button {padding:6px 10px}
+.list progress {min-width:106px}
+.list .wrap {white-space:normal; min-width:185px; overflow-wrap:anywhere}
+.list .highlight {font-weight:600; color:#a63518}
+input[type=checkbox] {width:18px; height:18px; margin:0; accent-color:#087a70; cursor:pointer}
+.empty {padding:24px; text-align:center; background:#f4f7fa; border-radius:8px}
+#comparison {margin-bottom:18px}
+dialog {color:inherit; width:min(92vw,430px); padding:26px}
+dialog::backdrop {background:#12243b66}
+dialog label {display:block; margin-top:14px}
+dialog p {margin-top:8px}
+dialog .actions {justify-content:flex-end; margin-top:22px}
+#toast {position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:#142840; padding:14px 22px; border-radius:10px; color:white; box-shadow:0 3px 18px #13293e22}
+#toast a {color:#8be2d3; padding-left:10px}
+footer {margin-top:26px; font-size:12px}
+@media(max-width:950px) {
+  article {grid-template-columns:1fr}
+  main,nav {padding-inline:16px}
+  .panel {padding:16px}
+  nav {gap:12px}
+  #controls label,#controls label:has(select) {flex-basis:27%}
+}
+@media(max-width:760px) {
+  nav {padding-top:15px; gap:8px}
+  .tabs {order:3; width:100%; gap:18px}
+  .tabs a {padding:10px 0; font-size:13px}
+  main {padding-top:22px}
+  h1 {font-size:25px}
+  .badge {font-size:11px}
+  .brand {font-size:18px; gap:6px}
+  #controls label,#controls label:has(select) {flex-basis:40%; min-width:105px}
+  #controls {gap:10px}
+  input,select {padding-inline:6px}
+  .menu {left:0; right:auto; width:min(245px,72vw)}
+  #copy:not([hidden]) + #export .menu {left:-90px}
+  .stats div {padding-left:6px}
+  .examples a {margin:0}
+  .scroll {margin-inline:-5px}
+}
+@media print {
+  body {background:white; font-size:11px}
+  header,.actions,#controls,.examples,button:not(#choices button),.inline,#toast,#progress,#error {display:none!important}
+  main {padding:0}
+  #report #settings {display:block!important}
+  article {display:block}
+  .panel {padding:10px; box-shadow:none; border:none}
+  .scroll {overflow:visible}
+  #choices {display:grid; grid-template-columns:1fr 1fr; gap:10px}
+  #choices button,table tr,aside,.stats {break-inside:avoid}
+  table {font-size:10px}
+  th,td {min-width:0; height:22px}
+  .list td,.list th {white-space:normal; padding:4px}
+  .list progress {min-width:0}
+  * {print-color-adjust:exact; -webkit-print-color-adjust:exact}
+}
+#limits {flex-basis:100%}
+#limits summary {font-size:13px}
+#limits .line {margin:12px 0 4px}
+#criteria {font-weight:400; margin-left:12px}
+#checks .wrap {width:35%}
+#checks summary {margin-top:4px}
+.failed {display:flex; flex-wrap:wrap; gap:5px; margin-top:6px}
+.status {font-weight:600; border-radius:5px; padding:3px 8px; background:#edf2f7}
+.met {background:#d3eee9; color:#00685c}
+.missed {background:#ffe0d7; color:#a63518}
+@media(max-width:560px) {
+  #grid th,#grid td {min-width:29px}
+  #grid th:first-child {min-width:45px}
+  #grid {border-spacing:2px}
+  #findings .list td,#findings .list th {white-space:normal; min-width:0; padding:6px; font-size:12px}
+  #findings .list td:first-child {min-width:72px}
+  #criteria {display:block; margin:4px 0 0}
+  #limits .line {display:block}
+  #limits label {display:block; margin:8px 0}
+}
+@media print {
+  #checks details {display:none}
+}
