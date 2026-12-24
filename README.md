@@ -102,6 +102,12 @@ Exposure counts flags that are visible or have identical feasible bounds. A narr
 
 The server binds only to loopback. It is a single-user tool without authentication or encryption at rest. Keep it on a trusted computer, with no public proxy or port forwarding. The default database is `disclosurelab.sqlite3` next to `lab.py`, ignored by Git. Back it up with the server stopped. Deleting a run removes its library entry and does not erase downloaded copies or backups. The server accepts configuration and a short title when saving and regenerates results itself. The browser receives the synthetic originals for analysis.
 
+### Local query limits
+
+The experiment, simulation and live export endpoints accept up to 512 bytes of ASCII query text, including percent escapes. Each of the ten settings can appear once. Names, distribution and totals choices must match exactly. Numeric inputs use ASCII digits and cannot exceed the digit count of the field's maximum. For example, use `rows=3` instead of `rows=003`.
+
+The local service returns HTTP 414 for paths longer than 64 bytes or queries longer than 512 bytes. Invalid settings, malformed escapes and unexpected parameters on routes such as saved snapshots return HTTP 400. These limits bound query parsing only. Keep the service on loopback.
+
 ## Test and maintain
 
 ```sh

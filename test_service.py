@@ -7,9 +7,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 from lab import Handler
-from model import Settings, run
+from model import MAX_QUERY_LENGTH, Settings, run
 from storage import Library
 
 
@@ -83,3 +84,25 @@ class ServiceTests(unittest.TestCase):
         for path in ["/", "/app.js", "/style.css"]:
             self.assertEqual(self.request(path)[0], 200)
         self.assertEqual(self.request("/disclosurelab.sqlite3")[0], 404)
+
+    def test_request_limits_before_analysis(self):
+        with patch("lab.experiment") as experiment, patch("lab.generate") as generate:
+            for path in ("/simulate", "/api/experiment", "/api/export/metrics/1"):
+                with self.subTest(path=path):
+                    self.assertEqual(self.request(path + "?mode=%00")[0], 400)
+                    self.assertEqual(self.request(path + "?" + "a" * MAX_QUERY_LENGTH)[0], 400)
+                    for size in (MAX_QUERY_LENGTH + 1, 8192):
+                        code, body = self.request(path + "?" + "a" * size)
+                        self.assertEqual(code, 414)
+                        self.assertLess(len(body), 100)
+            experiment.assert_not_called()
+            generate.assert_not_called()
+
+    def test_unexpected_queries_and_valid_followup(self):
+        for path in ("/api/runs", "/api/runs/1", "/api/export/json/1/1", "/app.js"):
+            self.assertEqual(self.request(path + "?seed=42")[0], 400)
+        self.assertEqual(self.request("/api/runs?seed=42", "POST", self.payload)[0], 400)
+        self.assertEqual(self.server.library.list(), [])
+        status, body = self.request("/api/experiment?seed=%34%32&scenario=Balanced")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body), run(Settings()))

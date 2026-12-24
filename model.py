@@ -2,10 +2,14 @@
 from collections import deque
 from dataclasses import asdict, dataclass
 import random
+import re
 from urllib.parse import parse_qsl
 
 
 VERSION = 2
+# Enough for all ten settings even when each name and value is percent-encoded.
+MAX_QUERY_LENGTH = 512
+QUERY_CHARS = re.compile(r"(?:[A-Za-z0-9_=&]|%[0-9A-Fa-f]{2})*")
 SCENARIOS = {"Balanced": 16, "Sparse": 7, "Dense": 50}
 MODES = ("Both", "Rows", "Columns", "None")
 STRATEGIES = ("Unprotected", "Primary", "Complementary", "Selective totals")
@@ -39,15 +43,25 @@ class Settings:
 
     @classmethod
     def parse(cls, query):
-        pairs = parse_qsl(query, strict_parsing=True, keep_blank_values=True, max_num_fields=len(cls.__dataclass_fields__))
-        args = dict(pairs)
-        if len(pairs) != len(args) or args.keys() - cls.__dataclass_fields__.keys():
-            raise ValueError("Unknown or repeated setting.")
-        for key in args.keys() & LIMITS.keys():
-            s = args[key]
-            if not s.isascii() or not s.isdigit() or len(s) > 6:
-                raise ValueError(f"Enter a whole number for {key}.")
-            args[key] = int(s)
+        # Bound the work before scanning, splitting or decoding user input.
+        if not isinstance(query, str) or len(query) > MAX_QUERY_LENGTH:
+            raise ValueError("Invalid query type or length.")
+        if not QUERY_CHARS.fullmatch(query):
+            raise ValueError("Invalid query characters or percent encoding.")
+        pairs = parse_qsl(query, strict_parsing=True, keep_blank_values=True,
+                          errors="strict", max_num_fields=len(cls.__dataclass_fields__))
+        args = {}
+        for key, value in pairs:
+            if key not in cls.__dataclass_fields__ or key in args:
+                raise ValueError("Unknown or repeated setting.")
+            if key in LIMITS:
+                width = len(str(LIMITS[key][1]))
+                if len(value) > width or not value.isascii() or not value.isdigit():
+                    raise ValueError(f"Enter a whole number for {key} using at most {width} digits.")
+                args[key] = int(value)
+            else:
+                # __post_init__ restricts these strings to the exact scenario and mode names.
+                args[key] = value
         return cls(**args)
 
 

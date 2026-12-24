@@ -6,14 +6,14 @@ from pathlib import Path
 import re
 import sqlite3
 import sys
-from urllib.parse import urlsplit
 
 from exports import export
-from model import (MODES, SCENARIOS, STRATEGIES, Settings, batch, compare,
+from model import (MAX_QUERY_LENGTH, MODES, SCENARIOS, STRATEGIES, Settings, batch, compare,
                    generate, run)
 from storage import Library
 
 ROOT = Path(__file__).resolve().parent
+MAX_PATH_LENGTH = 64
 ASSETS = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
           "/style.css": ("style.css", "text/css")}
 
@@ -86,27 +86,34 @@ class Handler(BaseHTTPRequestHandler):
     do_GET = do_POST = do_DELETE = handle_request
 
     def route(self):
-        url = urlsplit(self.path)
-        path = url.path
+        # Reject oversized request targets before splitting or matching routes.
+        if len(self.path) > MAX_PATH_LENGTH + 1 + MAX_QUERY_LENGTH:
+            return self.respond({"error": "Request target too long."}, status=414)
+        path, _, query = self.path.partition("?")
+        if len(path) > MAX_PATH_LENGTH or len(query) > MAX_QUERY_LENGTH:
+            return self.respond({"error": "Request target too long."}, status=414)
         library = self.server.library
         saved = re.fullmatch(r"/api/runs/([0-9]{1,18})", path)
+        download = re.fullmatch(r"/api/export/(published|metrics|json)/([0-3])(?:/([0-9]{1,18}))?", path)
+        accepts_settings = path in ("/simulate", "/api/experiment") or (download and not download[3])
+        if query and (self.command != "GET" or not accepts_settings):
+            raise ValueError("This route does not accept query parameters.")
         if self.command == "GET":
             if path in ASSETS:
                 name, mime = ASSETS[path]
                 return self.respond((ROOT / name).read_bytes(), mime)
             if path == "/simulate":
-                return self.respond(simulate(url.query))
+                return self.respond(simulate(query))
             if path == "/api/experiment":
-                return self.respond(experiment(Settings.parse(url.query)))
+                return self.respond(experiment(Settings.parse(query)))
             if path == "/api/runs":
                 return self.respond(library.list())
             if saved:
                 return self.respond(library.get(int(saved[1])))
-            download = re.fullmatch(r"/api/export/(published|metrics|json)/([0-3])(?:/([0-9]{1,18}))?", path)
             if download:
                 fmt, index, record = download.groups()
                 report = (library.get(int(record))["report"] if record
-                          else experiment(Settings.parse(url.query)))
+                          else experiment(Settings.parse(query)))
                 suffix = "json" if fmt == "json" else "csv"
                 mime = "application/json" if suffix == "json" else "text/csv"
                 seed = report["settings"]["seed"]

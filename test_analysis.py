@@ -1,15 +1,16 @@
 """Independent numeric oracles, export boundaries and scoring regressions."""
 import csv
-from dataclasses import replace
+from dataclasses import asdict, replace
 from io import StringIO
 from itertools import product
 import json
 import subprocess
 import sys
 import unittest
+from unittest.mock import patch
 
 from exports import export
-from model import (MODES, Settings, analyze, assess, batch, intervals, margins, run)
+from model import (MAX_QUERY_LENGTH, MODES, Settings, analyze, assess, batch, intervals, margins, run)
 
 
 class RangeTests(unittest.TestCase):
@@ -132,3 +133,29 @@ class ExperimentTests(unittest.TestCase):
                       "min_totals=-2", "max_exposed=145", "table=1"]:
             with self.assertRaises(ValueError, msg=query):
                 Settings.parse(query)
+
+    def test_raw_query_rejected_before_decoding(self):
+        with patch("model.parse_qsl") as parse:
+            for query in (None, b"seed=1", "a" * (MAX_QUERY_LENGTH + 1),
+                          "scenario=" + "A" * 100000, "mode=Both%", "seed=%XZ", "seed=４"):
+                with self.assertRaises(ValueError):
+                    Settings.parse(query)
+            parse.assert_not_called()
+
+    def test_decoded_settings_are_strict(self):
+        for query in ("mode=Both%00", "mode=%FF", "seed=%EF%BC%94", "seed=%2B1",
+                      "rows=003", "seed=0000042", "mode=ColumnsX", "scenario=BalancedX",
+                      "seed=1&%73eed=2", "seed%26mode=2", "scenario=Sparse&", "a=1&" * 11):
+            with self.subTest(query=query), self.assertRaises(ValueError):
+                Settings.parse(query)
+
+    def test_full_encoded_settings_fit_budget(self):
+        settings = Settings(mode="Columns", threshold=10, rows=12, cols=12, seed=999900,
+                            trials=100, max_exposed=144, min_detail=100, min_totals=100)
+
+        def encoded(value):
+            return "".join(f"%{ord(c):02X}" for c in str(value))
+
+        query = "&".join(f"{encoded(k)}={encoded(v)}" for k, v in asdict(settings).items())
+        self.assertLessEqual(len(query), MAX_QUERY_LENGTH)
+        self.assertEqual(Settings.parse(query), settings)
