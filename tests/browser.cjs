@@ -1,4 +1,4 @@
-// Optional smoke test. Starts its own Python service and uses disposable storage.
+// Browser regression tests. Start a dedicated Python service with disposable storage.
 const {chromium} = require('playwright');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -27,6 +27,20 @@ async function main() {
     const click = selector => p.locator(selector).click();
     const wait = selector => p.locator(selector).first().waitFor();
     const ready = () => wait('#report:visible');
+    async function downloadText(selector) {
+      await click('#export summary');
+      if (await p.locator('#multi').isVisible()) {
+        assert.equal(await p.locator('#published').isHidden(), true);
+      }
+      const [file] = await Promise.all([p.waitForEvent('download'), click(selector)]);
+      return fs.readFileSync(await file.path(), 'utf8');
+    }
+    async function filterTrials(value, expected) {
+      await p.selectOption('#trialFilter', value);
+      const seeds = await p.locator('#trials tbody tr td:first-child').allTextContents();
+      assert.deepEqual(seeds.map(Number), expected);
+      if (!expected.length) await wait('#trials .empty');
+    }
     async function save(title) {
       await click('#save');
       await p.fill('#runName', title);
@@ -45,16 +59,49 @@ async function main() {
     assert.equal(await p.locator('#checks .met').count(), 2);
     await click('#example2');
     await wait('#note:text("1 by combined")');
-    await click('#export summary');
-    const [download] = await Promise.all([p.waitForEvent('download'), click('#published')]);
-    const csv = fs.readFileSync(await download.path(), 'utf8');
+    await click('#toggle');
+    const csv = await downloadText('#published');
     assert.equal(csv.split('\n')[6].split(',')[2], '');
     await save('Totals review <local>');
 
     await click('.tabs a[href="#batch"]');
     await wait('#summary tbody');
-    await p.selectOption('#trialFilter', '2');
+    const defaultSeeds = Array.from({length: 25}, (_, i) => 42 + i);
+    await filterTrials('all', defaultSeeds);
+    await filterTrials('none', []);
+    await filterTrials('1', defaultSeeds);
+    // Seed 52 has both types of exposure. Respect the chosen filter on inspection.
+    await click('#trials button[data-seed="52"]');
+    await wait('#grid:visible');
+    assert.match(await text('#strategy'), /^Primary /);
+    assert.equal(await p.locator('#grid td.inferred').count(), 6);
+    await click('.tabs a[href="#batch"]');
+    await wait('#summary tbody');
+    await filterTrials('2', [52, 59, 61]);
+    const metrics = await downloadText('#metrics');
+    assert.equal(metrics.trim().split('\n').length, 101); // Header + 25 seeds × 4 strategies
+    const analysis = JSON.parse(await downloadText('#json'));
+    assert.equal(analysis.trials.length, 25);
+    assert.equal(analysis.summary[2].risk, 3);
+    const pdf = await p.pdf({format: 'A4'});
+    assert.equal(pdf.subarray(0, 4).toString(), '%PDF');
     assert.equal(await p.locator('#trials button').count(), 3);
+    for (const [field, value] of Object.entries({rows: 2, cols: 2, seed: 5, trials: 6})) {
+      await p.fill('[name="' + field + '"]', String(value));
+    }
+    await click('#run');
+    await wait('#summary tbody');
+    await filterTrials('none', [5]);
+    await filterTrials('1', [6, 7, 8, 9, 10]);
+    await filterTrials('2', []);
+    await filterTrials('all', [5, 6, 7, 8, 9, 10]);
+    await p.fill('[name="trials"]', '100');
+    await click('#run');
+    await wait('#summary tbody');
+    await filterTrials('all', Array.from({length: 100}, (_, i) => 5 + i));
+    await click('#reset');
+    await wait('#summary tbody');
+    await filterTrials('2', [52, 59, 61]);
     await click('#trials button[data-seed="52"]');
     await wait('#note:text("1 by combined")');
     await click('#sweep');
@@ -64,6 +111,14 @@ async function main() {
     await wait('#summary tbody');
     assert.equal(await p.locator('#trials button').count(), 10);
     await save('10 trials');
+    await click('.tabs a[href="#saved"]');
+    await wait('#history tbody');
+    await p.getByRole('link', {name: '10 trials', exact: true}).click();
+    await wait('#summary tbody');
+    await filterTrials('2', [52, 59, 61]);
+    const snapshot = JSON.parse(await downloadText('#json'));
+    assert.equal(snapshot.trials.length, 10);
+    assert.equal(snapshot.settings.seed, 52);
     await click('.tabs a[href="#saved"]');
     await wait('#history tbody');
     for (let n = 0; n < 2; n++) await p.locator('#history input').nth(n).check();

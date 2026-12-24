@@ -297,20 +297,29 @@ function renderBatch() {
 
 function renderTrials() {
   const filter = $('trialFilter').value;
-  const rows = report.trials.filter(({results: r}) => filter === 'all' ||
-    (filter === 'none' ? !r[0].total : r[Number(filter)].risk)).map(({seed, results: r}) =>
-    '<td><b>' + seed + '</b></td><td>' + r[0].total + '</td>' +
-    r.slice(1).map(a => '<td class="' + (a.risk ? 'highlight' : '') + '">' + a.risk + '</td>').join('') +
-    '<td><button data-seed="' + seed + '">Inspect →</button></td>');
-  $('trials').innerHTML = list(['Seed','Flagged','Primary','Complementary','Selective totals',''], rows);
+  const selected = filter === '1' || filter === '2' ? Number(filter) : null;
+  const matches = report.trials.filter(({results}) => {
+    if (filter === 'all') return true;
+    if (filter === 'none') return results[0].total === 0;
+    return selected !== null && results[selected].risk > 0;
+  });
+  const rows = matches.map(({seed, results}) => {
+    // For unfiltered trials, prefer a residual exposure under Complementary.
+    const inspect = selected ?? (results[2].risk > 0 ? 2 : 1);
+    const risks = results.slice(1).map(({risk}) =>
+      '<td class="' + (risk ? 'highlight' : '') + '">' + risk + '</td>').join('');
+    return '<td><b>' + seed + '</b></td><td>' + results[0].total + '</td>' + risks +
+      '<td><button data-seed="' + seed + '" data-strategy="' + inspect +
+      '" aria-label="Inspect seed ' + seed + '">Inspect →</button></td>';
+  });
+  $('trials').innerHTML = list(['Seed', 'Flagged', 'Primary', 'Complementary', 'Selective totals', ''],
+    rows, 'No trials match this filter. Choose All seeds to see the full batch.');
 }
 $('trialFilter').onchange = renderTrials;
 $('trials').onclick = event => {
   const button = event.target.closest('button');
   if (!button) return;
-  const seed = Number(button.dataset.seed);
-  const r = report.trials.find(t => t.seed === seed).results;
-  openLab({...report.settings, seed}, r[2].risk ? 2 : 1);
+  openLab({...report.settings, seed: Number(button.dataset.seed)}, Number(button.dataset.strategy));
 };
 
 function openLab(settings, index) {

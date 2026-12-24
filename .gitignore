@@ -4,3 +4,7 @@ __pycache__/
 
 *.sqlite3*
 node_modules/
+
+# The README embeds the GitHub issue attachment.
+/media/DisclosureLab-demo.mp4
+/DisclosureLab-submission.zip

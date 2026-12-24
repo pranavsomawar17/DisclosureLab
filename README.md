@@ -29,8 +29,14 @@ Open [DisclosureLab](http://127.0.0.1:8000/). Stop the service with Ctrl+C. On W
 1. In **Publication lab**, start with Balanced, 6 × 6, both totals, k = 5 and seed 42. Choose **Primary**. Sector D totals 25. Its five visible counts sum to 24, so Zone 2 must contain 1. Check **Show original** or filter **Flagged cells** to exposed counts.
 2. Compare **Complementary** with **Selective totals**. One preserves every total by hiding additional detail. The other preserves more interior cells but drops three totals. Expand **Test criteria** to change what you require.
 3. Use **Combined totals · Seed 52**. Even with complementary suppression, the second column in Zone 6 has only one feasible value, 2. No line has a single missing count. This case distinguishes the joint check from simple subtraction.
-4. In **Batch tests**, reset to seeds 42–66 and inspect the trials with complementary exposure. The same 25 tables yield 228 flagged counts. Primary exposes 150 and Complementary exposes 3, on seeds 52, 59 and 61. Selective totals exposes zero under this model, retaining an average of only 3.96 of 12 totals. Change inputs and select **Run tests** to repeat.
+4. In **Batch tests**, reset to seeds 42–66. The 25 tables yield 228 flagged counts. Primary exposes 150 and Complementary exposes 3, on seeds 52, 59 and 61. Selective totals exposes zero under this model, retaining an average of only 3.96 of 12 totals. Change inputs and select **Run tests** to repeat.
 5. **Save run** stores the settings, model version, strategy and computed results locally. Use nonpersonal titles. Search **Saved runs**, select up to four to compare, open an immutable snapshot, or **Edit a copy** to evaluate changes. Drilling into a batch seed recalculates a single table from its settings.
+
+### Inspect a batch
+
+In **Individual trials**, choose **Primary exposure** or **Complementary exposure** and click **Inspect**. The lab opens that strategy for the selected seed. Try seed 52 with each filter. Primary exposes six cells and Complementary exposes one. With **All seeds**, Inspect opens Complementary if it still exposes a count and Primary otherwise.
+
+**No flagged cells** finds tables with no positive counts below k. To reproduce this case, use Balanced, 2 × 2, k = 5, first seed 5 and six trials. Only seed 5 matches. Switch to **All seeds** to restore the six rows. Filters affect the on-screen trial list only. Summaries, saved runs, reports and downloads still cover the entire batch.
 
 ### Seed 42 reference results
 
@@ -104,7 +110,16 @@ python3 -m unittest -v
 
 The standard-library suite covers standalone and cascading deductions, 360 scenario combinations, all 240 nonempty mask and totals combinations on a 2 × 2 fixture checked by enumeration, combined constraints, seeded batches, policy cutoffs, CLI exit codes, downloads, validation, persistence and deletion. HTTP handler tests use in-memory requests.
 
-An optional browser test needs Node.js 20+, Playwright and Chromium. With these tools installed, run `node tests/browser.cjs`. To set up an isolated development checkout, use `npm install --no-save --no-package-lock playwright` then `npx playwright install chromium`. The test launches a temporary local service and database. Set `PYTHON` or `CHROMIUM` to override executable paths.
+The optional browser regression test needs Node.js 20+, Playwright and Chromium. Run these commands in a development checkout.
+
+```sh
+npm install --no-save --no-package-lock playwright
+npx playwright install chromium
+node --check app.js
+node tests/browser.cjs
+```
+
+The test starts a temporary local service with a disposable database. It checks all four batch filters, empty results, strategy selection for seed 52, the 100-trial limit, CSV and JSON exports, PDF generation, saved snapshots, comparisons, deletion and mobile layout. Set `PYTHON` or `CHROMIUM` to override executable paths.
 
 | File | Responsibility |
 |---|---|
